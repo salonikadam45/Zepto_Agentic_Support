@@ -1,0 +1,19 @@
+# Environment variables & secrets
+.env
+*.env
+backend/.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Node / Frontend
+node_modules/
+dist/
+*.log
+
+# Agents & system files
+.agents/
+.DS_Store

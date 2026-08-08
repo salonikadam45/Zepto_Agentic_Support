@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 
+const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000';
+
 export default function App() {
   const [visibleData, setVisibleData] = useState({ auto_resolved: [], needs_human: [] });
   const [loading, setLoading] = useState(true);
@@ -9,7 +11,7 @@ export default function App() {
 
   // Fetch initial data
   useEffect(() => {
-    fetch('http://localhost:8000/api/tickets')
+    fetch(`${API_BASE}/api/tickets`)
       .then((res) => res.json())
       .then((data) => {
         setVisibleData({
@@ -29,7 +31,7 @@ export default function App() {
   useEffect(() => {
     if (loading || error) return;
     const interval = setInterval(() => {
-      fetch('http://localhost:8000/api/stream')
+      fetch(`${API_BASE}/api/stream`)
         .then(res => res.json())
         .then(newTicket => {
           if (newTicket.status === "ended") {
@@ -52,7 +54,7 @@ export default function App() {
 
   const handleApprove = (ticket) => {
     // Log action to backend
-    fetch('http://localhost:8000/api/log', {
+    fetch(`${API_BASE}/api/log`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -266,6 +268,29 @@ function TicketDetailView({ ticket, onClose, onApprove }) {
     (aggregatedResolutions.length > 0 ? aggregatedResolutions[0].action : 'escalation');
   
   const [selectedAction, setSelectedAction] = useState(defaultAction);
+
+  const generateReplyForAction = (action) => {
+    const issue = ticket.issue || 'item';
+    const order_id = ticket.order_id || '';
+    const value = ticket.value || 0;
+    
+    if (action === 'redelivery') {
+      return `We apologize for the issue with order ${order_id} ('${issue}'). We have dispatched a replacement delivery for your order immediately.`;
+    } else if (action === 'full_refund') {
+      return `We apologize for the issue with order ${order_id} ('${issue}'). We have processed a full refund of ₹${Math.round(value)} to your original payment method.`;
+    } else if (action === 'partial_refund') {
+      return `We are sorry for the issue regarding order ${order_id} ('${issue}'). We have credited a partial refund of ₹${Math.round(value * 0.5)} directly to your wallet.`;
+    } else if (action === 'coupon') {
+      return `We sincerely apologize for the delay with order ${order_id} ('${issue}'). We have added a ₹50 Zepto Apology Coupon (ZEPTO50) directly to your account.`;
+    } else {
+      return `We understand your concern regarding order ${order_id} ('${issue}'). Our support team is reviewing the details and will assist you promptly.`;
+    }
+  };
+
+  const handleSelectAction = (action) => {
+    setSelectedAction(action);
+    setEditedDraft(generateReplyForAction(action));
+  };
   
   const handleSend = () => {
     // Pass the overridden data back up to the approve handler
@@ -306,18 +331,8 @@ function TicketDetailView({ ticket, onClose, onApprove }) {
           <div className="item-list">
             <div className="order-item">
               <span className={`item-qty ${isMissing ? '' : 'ok'}`}>1x</span>
-              <span className="item-name">{ticket.issue || 'Item'}</span>
+              <span className="item-name" style={{ fontWeight: '700' }}>{ticket.issue || 'Flagged Item'}</span>
               <span className={`item-status ${isMissing ? 'missing' : 'ok'}`}>{isMissing ? 'Missing' : 'Flagged'}</span>
-            </div>
-            <div className="order-item">
-              <span className="item-qty ok">1x</span>
-              <span className="item-qty ok" style={{marginLeft: 0}}>Sourdough Bread</span>
-              <span className="item-status ok">✓</span>
-            </div>
-            <div className="order-item">
-              <span className="item-qty ok">1x</span>
-              <span className="item-qty ok" style={{marginLeft: 0}}>Free-Range Eggs</span>
-              <span className="item-status ok">✓</span>
             </div>
           </div>
         </div>
@@ -330,8 +345,8 @@ function TicketDetailView({ ticket, onClose, onApprove }) {
             <div 
               key={idx} 
               className={`resolution-card ${isSelected ? 'selected' : ''}`}
-              style={{ cursor: isEditing ? 'pointer' : 'default' }}
-              onClick={() => isEditing && setSelectedAction(res.action)}
+              style={{ cursor: 'pointer' }}
+              onClick={() => handleSelectAction(res.action)}
             >
               <div className="res-header">
                 <span className="res-title">{res.action.replace('_', ' ').toUpperCase()}</span>
